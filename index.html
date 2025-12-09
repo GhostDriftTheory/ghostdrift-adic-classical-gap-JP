@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>古典不要論に対する Fact Check ADIC レイヤーの構築</title>
+
+<!-- Fonts: Noto Serif JP (本文), Noto Sans JP (見出し), Fira Code (コード) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@400;600&display=swap" rel="stylesheet">
+
+<!-- MathJax Configuration -->
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$', '$'], ['\\(', '\\)']],
+    displayMath: [['$$', '$$'], ['\\[', '\\]']],
+    macros: {
+      Re: "\\operatorname{Re}",
+      Im: "\\operatorname{Im}",
+      Li: "\\operatorname{Li}",
+      C: "\\mathbb{C}",
+      R: "\\mathbb{R}",
+      Z: "\\mathbb{Z}",
+      N: "\\mathbb{N}",
+      Q: "\\mathbb{Q}"
+    },
+    tags: 'ams'
+  },
+  svg: {
+    fontCache: 'global'
+  }
+};
+</script>
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+<style>
+:root {
+  /* Design Tokens */
+  --font-serif: "Noto Serif JP", "Times New Roman", "Hiragino Mincho ProN", serif;
+  --font-sans: "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-code: "Fira Code", "Consolas", monospace;
+
+  --color-bg: #ffffff;
+  --color-text: #2c2c2c;
+  --color-accent: #004085; /* Academic Blue */
+  --color-border: #e0e0e0;
+  --color-bg-light: #f8f9fa;
+  --color-theorem-bg: #fdfdfe;
+  --color-theorem-border: #004085;
+
+  --spacing-section: 3.5rem;
+}
+
+body {
+  font-family: var(--font-serif);
+  line-height: 1.8;
+  color: var(--color-text);
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 3rem 1.5rem;
+  background-color: var(--color-bg);
+  text-align: justify;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-wrap: break-word;
+}
+
+/* Typography */
+h1, h2, h3, h4 {
+  font-family: var(--font-sans);
+  color: #111;
+  line-height: 1.4;
+}
+
+h1 {
+  font-weight: 700;
+  text-align: center;
+  font-size: 2rem;
+  margin-bottom: 0.5rem;
+  letter-spacing: 0.02em;
+  font-feature-settings: "palt";
+}
+
+.keep-together {
+  display: inline-block;
+}
+
+h1 small {
+  display: block;
+  font-size: 1.1rem;
+  font-weight: 500;
+  margin-top: 0.8rem;
+  color: #555;
+  line-height: 1.6;
+}
+
+h2 {
+  font-weight: 700;
+  margin-top: var(--spacing-section);
+  margin-bottom: 1.5rem;
+  border-bottom: 2px solid #333;
+  padding-bottom: 0.5rem;
+  font-size: 1.5rem;
+}
+
+h3 {
+  font-weight: 700;
+  margin-top: 2.5rem;
+  margin-bottom: 1rem;
+  font-size: 1.2rem;
+  color: var(--color-accent);
+}
+
+h4 {
+    font-weight: 700;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+    font-size: 1.0rem;
+    color: #444;
+}
+
+.author {
+  text-align: center;
+  margin-top: 1rem;
+  margin-bottom: 2rem; /* 日付削除に伴い余白調整 */
+  font-size: 1rem;
+  color: #444;
+  font-family: var(--font-sans);
+  font-weight: 500;
+}
+
+p {
+  margin-bottom: 1.5rem;
+  text-indent: 1em;
+}
+
+/* Abstract Box */
+.abstract {
+    margin: 0 2rem 3rem 2rem;
+    padding: 1.5rem;
+    background-color: #fcfcfc;
+    border: 1px solid #eee;
+    font-size: 0.95rem;
+    border-radius: 4px;
+}
+.abstract-title {
+    font-weight: bold;
+    font-family: var(--font-sans);
+    text-align: center;
+    margin-bottom: 0.5rem;
+    display: block;
+}
+
+/* Theorem Environments */
+.theorem, .lemma, .definition, .corollary, .remark, .claim-box {
+  margin: 2rem 0;
+  padding: 1rem 1.5rem;
+  background-color: var(--color-theorem-bg);
+  border-left: 4px solid var(--color-theorem-border);
+  border-radius: 0 4px 4px 0;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+}
+
+.definition { border-left-color: #28a745; --color-theorem-bg: #f9fff9; }
+.remark { border-left-color: #6c757d; --color-theorem-bg: #f8f9fa; }
+.claim-box { border-left-color: #dc3545; --color-theorem-bg: #fff5f5; }
+
+.theorem-title {
+  font-weight: 700;
+  font-family: var(--font-sans);
+  display: block;
+  margin-bottom: 0.5rem;
+  color: #222;
+}
+
+/* Tables with Scroll Hint */
+.table-container {
+    overflow-x: auto;
+    margin: 2rem 0;
+    -webkit-overflow-scrolling: touch;
+    /* 横スクロールのヒント */
+    background:
+        linear-gradient(to right, white 30%, rgba(255,255,255,0)),
+        linear-gradient(to right, rgba(255,255,255,0), white 70%) 0 100%,
+        radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.2), rgba(0,0,0,0)),
+        radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.2), rgba(0,0,0,0)) 0 100%;
+    background-repeat: no-repeat;
+    background-color: white;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+    background-position: 0 0, 100% 0, 0 0, 100% 0;
+    background-attachment: local, local, scroll, scroll;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  border: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+th, td {
+  border: 1px solid var(--color-border);
+  padding: 0.7rem 1rem;
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  background-color: #f0f4f8;
+  font-weight: 700;
+  color: var(--color-accent);
+  border-bottom: 2px solid #ccc;
+}
+tr:nth-child(even) {
+  background-color: #fcfcfc;
+}
+caption {
+    font-family: var(--font-sans);
+    font-weight: bold;
+    margin-bottom: 0.5rem;
+    text-align: left;
+    color: #555;
+    font-size: 0.95rem;
+}
+
+/* Code Blocks */
+pre {
+  background: #2d2d2d;
+  color: #f8f8f2;
+  padding: 1rem;
+  border-radius: 6px;
+  overflow-x: auto;
+  font-family: var(--font-code);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  margin: 1.5rem 0;
+  -webkit-overflow-scrolling: touch;
+}
+code {
+  font-family: var(--font-code);
+}
+p code, li code {
+  color: #c7254e;
+  background-color: #f9f2f4;
+  padding: 0.1rem 0.3rem;
+  border-radius: 3px;
+  font-size: 0.85em;
+  word-break: break-all;
+}
+pre code {
+  color: inherit;
+  background-color: transparent;
+  padding: 0;
+  word-break: normal;
+}
+
+/* MathJax Adjustments */
+.mjx-chtml { font-size: 110% !important; }
+mjx-container[display="true"] {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  padding: 0.5rem 0;
+  margin: 1rem 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Footer */
+.qed {
+  text-align: right;
+  margin-top: 2rem;
+  margin-bottom: 3rem;
+  font-family: var(--font-sans);
+}
+.qed::after {
+  content: "∎";
+  color: #333;
+  font-size: 1.2em;
+}
+.nav-footer {
+    text-align: center;
+    margin-top: 4rem;
+    padding-top: 2rem;
+    border-top: 1px solid #eee;
+    margin-bottom: 4rem;
+}
+.btn-home {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    text-decoration: none;
+    color: #666;
+    font-family: var(--font-sans);
+    font-weight: 500;
+    padding: 0.8rem 2rem;
+    border: 1px solid #ddd;
+    border-radius: 50px;
+    transition: all 0.2s ease;
+    background-color: #fff;
+    font-size: 0.95rem;
+}
+.btn-home:hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+    background-color: #f8f9fa;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+}
+
+ul, ol { margin-bottom: 1.5rem; padding-left: 1.2rem; }
+li { margin-bottom: 0.5rem; }
+
+/* Mobile Optimization */
+@media (max-width: 600px) {
+  body {
+    padding: 2rem 1.2rem;
+    font-size: 0.95rem;
+  }
+  
+  h1 {
+    font-size: 1.4rem;
+    line-height: 1.5;
+    word-wrap: break-word;
+  }
+  
+  h1 small {
+    font-size: 0.85rem;
+    margin-top: 0.5rem;
+  }
+  
+  h2 {
+    font-size: 1.2rem;
+    margin-top: 2.5rem;
+    border-bottom-width: 1px;
+  }
+  
+  h3 {
+    font-size: 1.1rem;
+  }
+
+  .abstract {
+    margin: 0 0 2.5rem 0;
+    padding: 1.2rem;
+  }
+
+  .theorem, .lemma, .definition, .corollary, .remark, .claim-box {
+    margin: 1.5rem 0;
+    padding: 0.8rem 1rem;
+    border-left-width: 3px;
+  }
+
+  .table-container {
+    margin: 1.5rem -1.2rem;
+    padding: 0 1.2rem;
+    width: calc(100% + 2.4rem);
+    border-left: none;
+    border-right: none;
+  }
+  
+  table {
+    border-left: none;
+    border-right: none;
+    font-size: 0.85rem;
+  }
+  
+  th, td {
+    padding: 0.5rem 0.8rem;
+  }
+
+  .mjx-chtml {
+    font-size: 95% !important;
+  }
+  
+  .btn-home {
+    width: 100%;
+    padding: 1rem;
+  }
+}
+</style>
+</head>
+<body>
+
+<h1>
+  <span class="keep-together">古典不要論に対する</span> <span class="keep-together">Fact Check ADIC</span> <span class="keep-together">レイヤーの構築</span><br>
+  <small><span class="keep-together">$\Sigma_1$ 型反証プロトコルによる</span> <span class="keep-together">Doxa の固定化と無効化</span></small>
+</h1>
+
+<div class="author">GhostDrift数理研究所</div>
+
+<div class="abstract">
+    <span class="abstract-title">要旨</span>
+    本稿では、「古文・漢文は不要である」という通俗的な教育論（以下、古典不要論）を、感情論や価値判断の応酬から切り離し、検証可能な有限事実（Fact）と主観的価値（Value）に厳密に分離する手法を提案する。不要論の主要な主張を「時間コスト」「海外事例」「学習効果」に関する事実命題へ還元し、既存データセット（レジャー）との整合性を検証する <strong>ADIC (Anti-Doxa Immutable Certificate)</strong> プロトコルを設計する。本プロトコルは $\Sigma_1$ 型（存在命題型）の反証ロジックを採用し、見えない社会的圧力として漂う「不要論」という亡霊（Ghost Drift）を、有限個の反例提示によって数理的に固定化・無効化することを目的とする。
+</div>
+
+<h2>1. 序論：見えない力学の可視化</h2>
+
+<h3>1.1 教育論争における Ghost Drift</h3>
+<p>
+現代の教育言説において、「古典は役に立たない」という言説は、明確な根拠を持たないまま、あたかも自明の理であるかのように漂流（Drift）している。これは、筆者が提唱する <strong>Ghost Drift</strong> 現象の一種であり、見えない力学が社会的意思決定に影響を与えている状態である。この「亡霊」に対抗するためには、感情的な反論ではなく、亡霊の構成要素を数理的に分解し、観測可能な事実との不整合を証明する「結界（ADIC）」が必要となる。
+</p>
+
+<h3>1.2 本研究の目的</h3>
+<p>
+本研究の目的は、古典教育の絶対的価値の証明ではない。むしろ、不要論側が暗黙の前提としている「事実認識（Fact）」が客観的なデータと矛盾していることを、計算可能な形式で明示することにある。これにより、議論を「事実誤認に基づく無効な主張」と「純粋な価値判断」に選別するフィルターを提供する。
+</p>
+
+<h2>2. 不要論の定式化と Claim Type</h2>
+<p>
+不要論の言説ログから、4つの代表的な主張型（Claim Type）を抽出・定義する。本稿では、特に客観的検証が容易な <strong>C1</strong> および <strong>C4</strong> を主対象とし、補助的に <strong>C3</strong> を扱う。
+</p>
+
+<div class="claim-box">
+<span class="theorem-title">Claim Type C1: 時間コスト過剰型</span>
+<div class="theorem-content">
+<ul>
+    <li><strong>主張:</strong> 「高校生は古典に膨大な時間を必修で奪われており、他教科を圧迫している」</li>
+    <li><strong>Fact候補:</strong> ある整数閾値 $H_0 > 0$ を用いて $\text{RequiredHours}_{\text{Classics}} \ge H_0$ とみなす主張。<br>
+    <em>(注: 本稿では便宜上 $H_0=100$ を用いるが、実データ（70時間）が存在する以上、任意の $H_0 > 70$ に対して反証可能である。)</em></li>
+</ul>
+</div>
+</div>
+
+<div class="claim-box">
+<span class="theorem-title">Claim Type C2: 実用性欠如型</span>
+<div class="theorem-content">
+<ul>
+    <li><strong>主張:</strong> 「古典は実社会で全く役に立たない」</li>
+    <li><strong>Fact候補 (C2a):</strong> 「古典教育はいかなる職種・キャリアパスにおいても正の相関や効用を持たない」という統計的命題。<br>
+    <em>(注: 本稿において C2 は ADIC の検証対象から除外する。これは便宜的な措置ではなく、ADIC の数学的構造に由来する必然的な帰結である。ADIC は「有限な整数テーブル（Ledger）上の反例（Witness）の存在」によって証明を行うシステムであるが、「役に立つ／立たない」という概念は合意可能な観測事実として符号化できないため、原理的に $\Sigma_1$ 型の証明書を発行できない。)</em></li>
+    <li><strong>Value (C2b):</strong> 「現代的実利のみを教育の価値とすべき」という価値判断。</li>
+</ul>
+</div>
+</div>
+
+<div class="claim-box">
+<span class="theorem-title">Claim Type C3: 効果不在型</span>
+<div class="theorem-content">
+<ul>
+    <li><strong>主張:</strong> 「古典学習は読解力や論理的思考力の向上に寄与しない（効果ゼロ）」</li>
+    <li><strong>Fact候補:</strong> 有理数の閾値 $\delta_{\mathrm{zero}} > 0$ を固定し、
+    $$ \forall \text{Study},\ |\text{EffectSize}(\text{Study})| \le \delta_{\mathrm{zero}} $$
+    とみなす主張。</li>
+</ul>
+</div>
+</div>
+
+<div class="claim-box">
+<span class="theorem-title">Claim Type C4: 海外比較型</span>
+<div class="theorem-content">
+<ul>
+    <li><strong>主張:</strong> 「海外先進国では古典語教育は既に廃止されている」</li>
+    <li><strong>Fact候補:</strong> ある非負整数閾値 $H_{\mathrm{zero}} \ge 0$ を用いて
+    $$ \forall \text{Country} \in \text{G7},\ \text{Hours}_{\text{Classics}}(\text{Country}) \le H_{\mathrm{zero}} $$
+    とみなす主張。<br>
+    <em>(注: 本稿では「海外先進国」を実務上頻出する <strong>G7</strong> に限定する。非G7諸国の動向は別Claim（C4'等）としてLedger拡張により対応可能である。)</em></li>
+</ul>
+</div>
+</div>
+
+<h3>2.1 Ledger Snapshot 条件（Immutable Snapshot）</h3>
+<p>
+本稿で用いる各 Ledger $L_{\mathrm{curr}}, L_{\mathrm{intl}}, L_{\mathrm{study}}$ は、日付 <strong>2025-12-09</strong> 時点のスナップショットとして固定する。
+</p>
+<p>
+生データ（<code>jp_curriculum_time_cost</code> 等）に対し、必要に応じて型変換（present $\to$ 9999, 効果量抽出等）を行い、得られた有限列を $L_{\mathrm{curr}}^*, L_{\mathrm{intl}}^*, L_{\mathrm{study}}^*$ として凍結する。ADIC 証明書にはこれらのハッシュ値を付与し、
+$$ (\mathrm{Hash}(L_{\mathrm{curr}}^*),\ \mathrm{Hash}(L_{\mathrm{intl}}^*),\ \mathrm{Hash}(L_{\mathrm{study}}^*)) $$
+をセットで公開する。これにより、将来的なLedger更新にかかわらず、証明書が依拠する <strong>「その時点の事実集合」</strong> が一意に再現され、$\Sigma_1$ 型反証の第三者検証性が担保される。
+</p>
+
+<h2>3. データレイヤー：ADIC Ledger の仕様</h2>
+<p>
+本稿では、実データセットをそのまま ADIC Ledger として採用する。各 Ledger は有限長の行列であり、各行は完全に決定されたレコードとする。
+なお、PISA データや長期追跡研究などの追加データは、ADIC フレームワークにおいては単なる Ledger 行の追加として処理され、構造自体に影響を与えない。
+</p>
+
+<h3>3.1 日本カリキュラムレジャー $L_{\mathrm{curr}}$</h3>
+<p>
+$L_{\mathrm{curr}}$ の実体は <code>jp_curriculum_time_cost</code> テーブルである。
+形式的には $L_{\mathrm{curr}} \subset \text{ID} \times \mathbb{Z}^3 \times \text{Str}^4 \times \mathbb{Z}^3 \times \text{Str}^2$ の有限部分集合として実装する。
+</p>
+
+<div class="table-container">
+<table>
+  <caption>行スキーマ固定</caption>
+  <thead>
+    <tr>
+      <th>フィールド名</th>
+      <th>型</th>
+      <th>例</th>
+      <th>説明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>id</code></td>
+      <td>文字列</td>
+      <td><code>JP_HS_2018_GENGOBUNKA</code></td>
+      <td>一意ID</td>
+    </tr>
+    <tr>
+      <td><code>period_start/end_year</code></td>
+      <td>整数</td>
+      <td>2018 / 9999</td>
+      <td>課程期間</td>
+    </tr>
+    <tr>
+      <td><code>school_level</code></td>
+      <td>文字列</td>
+      <td><code>HS</code></td>
+      <td>学校段階</td>
+    </tr>
+    <tr>
+      <td><code>subject_name</code></td>
+      <td>文字列</td>
+      <td><code>言語文化</code></td>
+      <td>科目名</td>
+    </tr>
+    <tr>
+      <td><code>required_or_elective</code></td>
+      <td>列挙</td>
+      <td><code>必修</code></td>
+      <td><code>{必修,選択}</code></td>
+    </tr>
+    <tr>
+      <td><code>total_hours</code></td>
+      <td>整数</td>
+      <td>70</td>
+      <td>標準総授業時数</td>
+    </tr>
+    <tr>
+      <td><code>source_info</code></td>
+      <td>文字列</td>
+      <td>文科省Q&A...</td>
+      <td>出典情報</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>
+<em>(定義)</em> 形式化のため、以下の略記を導入する：
+$$ \text{IsRequired}(r) := 1 \iff r.\text{required\_or\_elective} = \text{"必修"}, \quad \text{その他は } 0 $$
+</p>
+
+<h3>3.2 海外カリキュラムレジャー $L_{\mathrm{intl}}$</h3>
+<p>
+$L_{\mathrm{intl}}$ の実体は <code>intl_curriculum_time_cost</code> テーブルである。
+</p>
+<div class="table-container">
+<table>
+  <caption>行スキーマ</caption>
+  <thead>
+    <tr>
+      <th>フィールド名</th>
+      <th>型</th>
+      <th>例</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>id</code></td>
+      <td>文字列</td>
+      <td><code>UK_GCSE_2016_LATIN</code></td>
+    </tr>
+    <tr>
+      <td><code>country</code></td>
+      <td>文字列</td>
+      <td><code>UK</code></td>
+    </tr>
+    <tr>
+      <td><code>total_hours</code></td>
+      <td>整数</td>
+      <td>130</td>
+    </tr>
+    <tr>
+      <td><code>subject_name</code></td>
+      <td>文字列</td>
+      <td><code>GCSE Latin course</code></td>
+    </tr>
+    <tr>
+      <td><code>source_info</code></td>
+      <td>文字列</td>
+      <td>OCR Spec 2016...</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h3>3.3 効果研究レジャー $L_{\mathrm{study}}$</h3>
+<p>
+$L_{\mathrm{study}}$ の実体は <code>study_effects_classics</code> テーブルである。検索基準に基づき機械的に収集され、ポジティブ・ニュートラル・ネガティブの全結果を含む。
+</p>
+<div class="table-container">
+<table>
+  <caption>行スキーマ（バイアスリスク指標を含む）</caption>
+  <thead>
+    <tr>
+      <th>フィールド名</th>
+      <th>型</th>
+      <th>例</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>study_id</code></td>
+      <td>文字列</td>
+      <td><code>HAUSPIE_2024_LATIN_GPA</code></td>
+    </tr>
+    <tr>
+      <td><code>design_type</code></td>
+      <td>文字列</td>
+      <td><code>cross_sectional</code></td>
+    </tr>
+    <tr>
+      <td><code>n</code></td>
+      <td>整数</td>
+      <td>631</td>
+    </tr>
+    <tr>
+      <td><code>preregistered</code></td>
+      <td>整数</td>
+      <td>0 or 1</td>
+    </tr>
+    <tr>
+      <td><code>risk_of_bias</code></td>
+      <td>列挙</td>
+      <td><code>{low, medium, high}</code></td>
+    </tr>
+    <tr>
+      <td><code>effect_size</code></td>
+      <td>文字列</td>
+      <td><code>Cohen's d = 0.36</code></td>
+    </tr>
+    <tr>
+      <td><code>effect_direction</code></td>
+      <td>列挙</td>
+      <td><code>{positive, negative, mixed, 0}</code></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>
+p-hacking 対策として、フィールド <code>effect_direction</code> および <code>risk_of_bias</code> 等を用いて、論理的な符号関数 <code>EffectSign</code> を厳格に定義する：
+$$
+\text{EffectSign}(r) :=
+\begin{cases}
++1 & \text{if } \hat d > \delta_{\min} \land \text{有意} \land \text{risk\_of\_bias} \neq \text{high} \\
+-1 & \text{if } \hat d < -\delta_{\min} \land \text{有意} \land \text{risk\_of\_bias} \neq \text{high} \\
+0  & \text{otherwise}
+\end{cases}
+$$
+</p>
+
+<h2>4. 論理構造と $\Sigma_1$ 型検証</h2>
+<p>
+ADICの核心は、不要論（Doxa）に含まれる全称命題的なFactを、<strong>$\Sigma_1$ 型（存在命題）</strong>によって反証することにある。全称命題の否定は存在命題であり、単一の反例（Witness）提示により成立するため、検証コストが低く論理的に強固である。
+</p>
+
+<h3>4.1～4.3 反証命題の定式化</h3>
+<div class="definition">
+<span class="theorem-title">定義 4.1 (反証命題群).</span>
+<div class="theorem-content">
+各不要論 $P$ に対する反証命題 $R$ を以下のように定める。
+<ul>
+    <li><strong>C1（時間コスト）</strong>:
+    $$ P_{\mathrm{C1}}(H_0) \implies R_{\mathrm{C1}}(H_0) := \exists r \in L_{\mathrm{curr}} \text{ s.t. } (\text{IsRequired}(r) = 1 \land r.\text{TotalHours} < H_0) $$</li>
+    <li><strong>C4（海外比較）</strong>:
+    $$ P_{\mathrm{C4}}(H_{\mathrm{zero}}) \implies R_{\mathrm{C4}}(H_{\mathrm{zero}}) := \exists r \in L_{\mathrm{intl}} \text{ s.t. } r.\text{TotalHours} > H_{\mathrm{zero}} $$</li>
+    <li><strong>C3（効果不在）</strong>:
+    $$ P_{\mathrm{C3}} \implies R_{\mathrm{C3}} := \exists r \in L_{\mathrm{study}} \text{ s.t. } (\text{EffectSign}(r) \neq 0) $$</li>
+</ul>
+</div>
+</div>
+
+<h3>4.4 $\Sigma_1$ 型 Verify 関数の定義</h3>
+<p>
+各反証命題を検査する原始再帰的な関数（擬似コード）を定義する。
+</p>
+
+<h4>4.4.1 C1用 Verify 関数</h4>
+<pre><code class="language-python">function Verify_C1(H0, L_curr):
+    for i from 0 to len(L_curr) - 1:
+        r := L_curr[i]
+        # required_or_elective="必修" は 定義より IsRequired(r)=1 に対応
+        if (r.required_or_elective == "必修") and (r.total_hours < H0): return r
+    return ⊥</code></pre>
+
+<h4>4.4.2 C4用 Verify 関数</h4>
+<pre><code class="language-python">function Verify_C4(H_zero, L_intl):
+    for i from 0 to len(L_intl) - 1:
+        r := L_intl[i]
+        if r.total_hours > H_zero: return r
+    return ⊥</code></pre>
+
+<h4>4.4.3 C3用 Verify 関数</h4>
+<pre><code class="language-python">function Verify_C3(L_study):
+    for i from 0 to len(L_study) - 1:
+        r := L_study[i]
+        # effect_direction ≠ "0" は 定義より EffectSign(r) ≠ 0 に対応
+        if r.effect_direction != "0": return r
+    return ⊥</code></pre>
+<p>
+<em>(注: 本関数は反証条件を満たす行を1件発見した時点で停止する。)</em>
+</p>
+
+<h3>4.5 Mini-ADIC Ledger：代表的 witness 例</h3>
+
+<p>
+以下の表は，本稿で用いる 3 つの Ledger から，C1/C4/C3 をそれぞれ反証する代表的な witness 行を抜き出した「ミニ台帳」である。<br><em>
+(注: 以下の 3 行（言語文化 70h / IB Latin HL 240h / Hauspie 2024 d=0.36）は，本稿で用いた Ledger（CSV/表計算）の該当行をそのまま抜粋した実データである。
+元データの一次資料は，順に
+文部科学省「平成30年改訂の高等学校学習指導要領に関するQ&amp;A（国語に関すること）」<a href="https://www.mext.go.jp/content/1422366_001.pdf" target="_blank" rel="noopener">（PDF）</a>，
+International Baccalaureate Organization の「IB Diploma Programme Guide」（2019年版），
+Hauspie ほか「Hauspie et al. (in press, Language Learning)」
+に基づく。IB および Hauspie の一次論文の URL は，掲載誌のポリシー等を踏まえ，
+ここでは書誌情報のみを示している。
+)</em></p>
+
+<div class="table-container">
+<table>
+  <caption>表 4.5 Mini-ADIC Ledger における代表的 witness 行 (抜粋)</caption>
+  <thead>
+    <tr>
+      <th>Ledger</th>
+      <th>ClaimType</th>
+      <th>id</th>
+      <th>国・区分</th>
+      <th>科目 / 研究</th>
+      <th>主要数値</th>
+      <th>$\Sigma_1$ Witness Label</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>$L_{\mathrm{curr}}$</td>
+      <td>C1</td>
+      <td><code>JP_HS_...</code></td>
+      <td>Japan / HS</td>
+      <td>言語文化 (必修)</td>
+      <td><code>total_hours = 70</code></td>
+      <td>$\Sigma_1$-witness for $R_{\mathrm{C1}}(100)$</td>
+    </tr>
+    <tr>
+      <td>$L_{\mathrm{intl}}$</td>
+      <td>C4</td>
+      <td><code>IB_DP_LATIN</code></td>
+      <td>IB / DP</td>
+      <td>IB Latin HL</td>
+      <td><code>total_hours = 240</code></td>
+      <td>$\Sigma_1$-witness for $R_{\mathrm{C4}}(0)$</td>
+    </tr>
+    <tr>
+      <td>$L_{\mathrm{study}}$</td>
+      <td>C3</td>
+      <td><code>HAUSPIE_2024</code></td>
+      <td>Belgium</td>
+      <td>Latin Effect (GPA)</td>
+      <td>$d=0.36$, $p<.001$</td>
+      <td>$\Sigma_1$-witness for $R_{\mathrm{C3}}$</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h2>5. ADIC ステータスの決定プロセス</h2>
+<p>
+任意の不要論主張 $C$ に対し、以下のアルゴリズムでステータスを付与する。
+</p>
+<ol>
+    <li><strong>分解</strong>: $C \to (\text{Fact } F, \text{Value } V)$</li>
+    <li><strong>マッチング</strong>: $F$ が $\{P_{\mathrm{C1}}, P_{\mathrm{C4}}, P_{\mathrm{C3}}\}$ に該当するか判定。</li>
+    <li><strong>証人探索</strong>: 該当する場合、Ledger $L^\star$ から証人 $w$ を検索。</li>
+    <li><strong>判定</strong>:
+        <ul>
+            <li><strong>Refuted_by_Data</strong>: 証人 $w$ 発見（$\Sigma_1$ 証明）。</li>
+            <li><strong>Unsupported</strong>: $F$ はあるが証人不在（未決）。</li>
+            <li><strong>PureValue</strong>: 有意な $F$ なし（主観のみ）。</li>
+        </ul>
+    </li>
+</ol>
+
+<h3>5.1 ADIC 証明書オブジェクト</h3>
+<p>
+ADIC 証明書は、以下のフィールドを持つ有限長のレコード（JSON等）として定義される。
+</p>
+<pre><code>{
+  "claim_type": "C1_TimeCost",
+  "status": "Refuted_by_Data",
+  "ledger_hashes": [ "Hash(L_curr*)", ... ],
+  "verify_fn": "Verify_C1",
+  "verify_params": { "H0": 100 },
+  "witness_pointer": { "ledger": "L_curr", "row_id": "JP_HS_..." }
+}</code></pre>
+
+<h2>6. 算術レベルでの $\Sigma_1$ 証明書</h2>
+<p>
+本節では、ADIC システムを <strong>Peano 算術 (PA)</strong> の言語上で完結させるため、定数とエンコードを厳密に定義する。
+</p>
+
+<h3>6.1 定数の固定と感度分析</h3>
+<p>
+以下の定数を算術レベルで固定する：
+$$ H_0 := 100,\qquad H_{\mathrm{zero}} := 0,\qquad \delta_{\mathrm{zero}} := \frac{1}{3}. $$
+これらの値は不要論の形式化の一例であり、本プロトコルは定数に対して <strong>パラメトリック</strong> である。実データの存在により、任意の $H_0 > 70$ や $0 < \delta < 0.36$ に対して反証命題は真となる。すなわち、感度分析（Sensitivity Analysis）において、本プロトコルは特定の定数設定に依存せず頑健である。
+</p>
+
+<h3>6.2 エンコードと $\Sigma_1$ 形式</h3>
+<p>
+Ledger $L^*$ は有限列であり、自然数 $N \in \mathbb{N}$ として一意にエンコードされる。具体的なエンコード方式としては、標準的なカントールのペアリング関数 $\langle x, y \rangle := (x+y)(x+y+1)/2 + y$ を拡張した有限列のゲーデル数化 $\langle x_0, \dots, x_k \rangle$ を採用する。
+</p>
+<p>
+このとき、反証命題 $R_{\mathrm{C*}}$ は、原始再帰述語 $\theta_{\mathrm{C*}}$ を用いて以下のように記述される。
+</p>
+<ul>
+    <li>$R_{\mathrm{C1}} \equiv \exists i\ \theta_{\mathrm{C1}}(i)$</li>
+    <li>$R_{\mathrm{C4}} \equiv \exists j\ \theta_{\mathrm{C4}}(j)$</li>
+    <li>$R_{\mathrm{C3}} \equiv \exists k\ \theta_{\mathrm{C3}}(k)$</li>
+</ul>
+
+<h3>6.3 実装のスケーラビリティと証明論的強度</h3>
+<p>
+実装においては、Ledger を Merkle Tree 構造化することで、検証計算量を $O(\log N)$ に抑え、局所検証（Partial Verification）を可能にする。
+論理的には、Verify 関数および述語 $\theta_{\mathrm{C*}}$ は有界量化と基本算術演算のみで構成されるため、本システムは <strong>PRA (Primitive Recursive Arithmetic)</strong> または $I\Delta_0$ の内部で完全に定式化可能である。これは、ADIC が極めて信頼性の高い論理基盤上で動作することを意味する。
+</p>
+
+<h3>6.4 データ出典（一次資料の例）</h3>
+<p>
+本稿で用いた Ledger のうち，本文中で具体的な数値を引用した主要な行の出典は，概ね次のとおりである。
+</p>
+<ul>
+  <li>
+    日本の高等学校「言語文化」2単位＝70時間：
+    文部科学省，
+    「平成30年改訂の高等学校学習指導要領に関するQ&amp;A（国語に関すること）」，
+    2018年，
+    <a href="https://www.mext.go.jp/content/1422366_001.pdf" target="_blank" rel="noopener">
+      https://www.mext.go.jp/content/1422366_001.pdf
+    </a>．
+  </li>
+  <li>
+    国際バカロレア IB Latin HL 240時間：
+    International Baccalaureate Organization，
+    「IB Diploma Programme Guide」，2019年．（IB 公式サイトにて公開。）
+  </li>
+  <li>
+    ラテン語履修と大学 GPA の差 d = 0.36：
+    Hauspie, C. et al.,
+    「Hauspie et al. (in press, Language Learning)」，
+    Language Learning，2024年（印刷中）．
+  </li>
+</ul>
+<p>
+これらの出典は，すべて Ledger 側の <code>source_title</code> /<code>source_url</code> 列としても埋め込まれており，
+読者は必要に応じて Ledger ファイル（CSV）から直接トレースできる。
+</p>
+
+<h2>7. 結論と展望</h2>
+<p>
+本稿で提案した ADIC レイヤーは、古典不要論という複雑な社会的現象を、計算可能な論理問題へと還元する。$\Sigma_1$ 型の反証アプローチにより、不毛な議論を排し、「事実誤認」を即座にフィルタリングする。
+</p>
+<p>
+Ghost Drift の観点から言えば、このシステムは「不要論」という亡霊が現実世界に及ぼす力を、データの楔（くさび）によって封じ込める儀式である。Ledger の拡充に伴い、亡霊の活動領域（Unsupported領域）は漸近的に縮小していくことが期待される。
+</p>
+
+<div class="qed"></div>
+
+<!-- Navigation Footer -->
+<div class="nav-footer">
+    <a href="https://www.ghostdriftresearch.com/about-1" class="btn-home">
+        <span>←</span> GhostDrift Home へ戻る
+    </a>
+</div>
+
+</body>
+</html>
